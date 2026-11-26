@@ -1,3 +1,6 @@
+import io.ktor.server.auth.*
+import io.ktor.server.auth.jwt.*
+import io.ktor.server.plugins.statuspages.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -16,6 +19,7 @@ import java.sql.Connection
 @Serializable data class NewPlayer(val name: String, val characterClass: String)
 @Serializable data class PlayerView(val id: Long, val name: String, val characterClass: String, val health: Int, val maxHealth: Int, val gold: Int, val experience: Int, val room: String, val inventory: List<String>, val paintings: List<String>, val message: String)
 @Serializable data class ActionRequest(val action: String)
+@Serializable data class UpdatePlayer(val name: String, val characterClass: String)
 @Serializable data class ErrorView(val error: String)
 
 object ManorDatabase {
@@ -30,7 +34,7 @@ object ManorDatabase {
         s.executeUpdate("""CREATE TABLE IF NOT EXISTS inventory (player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE, item VARCHAR(100) NOT NULL, PRIMARY KEY(player_id,item))""")
         s.executeUpdate("""CREATE TABLE IF NOT EXISTS paintings (player_id BIGINT NOT NULL REFERENCES players(id) ON DELETE CASCADE, title VARCHAR(100) NOT NULL, PRIMARY KEY(player_id,title))""")
     } }
-    fun create(req: NewPlayer): PlayerView {
+    fun create(req: NewPlayer, owner: Long): PlayerView {
         val name = req.name.trim().take(60)
         require(name.isNotEmpty()) { "Enter a character name" }
         val kind = req.characterClass.lowercase()
@@ -40,8 +44,8 @@ object ManorDatabase {
         return connect().use { c ->
             c.autoCommit = false
             try {
-                val id = c.prepareStatement("INSERT INTO players(name,character_class,health,max_health,gold,experience,room,message) VALUES(?,?,?,?,?,?,?,?) RETURNING id").use { s ->
-                    s.setString(1,name);s.setString(2,hero.characterClass);s.setInt(3,hero.health);s.setInt(4,hero.maxHealth);s.setInt(5,hero.gold);s.setInt(6,0);s.setString(7,"Grand Hall");s.setString(8,"The manor doors close behind you. Your story begins.");s.executeQuery().use { r -> r.next();r.getLong(1) }
+                val id = c.prepareStatement("INSERT INTO players(name,character_class,health,max_health,gold,experience,room,message,user_id) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id").use { s ->
+                    s.setString(1,name);s.setString(2,hero.characterClass);s.setInt(3,hero.health);s.setInt(4,hero.maxHealth);s.setInt(5,hero.gold);s.setInt(6,0);s.setString(7,"Grand Hall");s.setString(8,"The manor doors close behind you. Your story begins.");s.setLong(9,owner);s.executeQuery().use { r -> r.next();r.getLong(1) }
                 }
                 if(kind=="artist") insertItem(c,id,"Magic Brush")
                 if(kind=="explorer") insertItem(c,id,"Old Compass")
@@ -50,6 +54,66 @@ object ManorDatabase {
             } catch(e: Exception) { c.rollback();throw e }
         }
     }
+    fun listPlayers(owner: Long): List<PlayerView> = connect().use { c ->
+        val ids = c.prepareStatement("SELECT id FROM players WHERE user_id=? ORDER BY id").use { statement ->
+            statement.setLong(1,owner); statement.executeQuery().use { result ->
+                buildList { while (result.next()) add(result.getLong(1)) }
+            }
+        }
+        ids.mapNotNull { load(c, it) }
+    }
+
+    fun update(id: Long, request: UpdatePlayer): PlayerView? {
+        val playerName = request.name.trim()
+        require(playerName.isNotEmpty() && playerName.length <= 60) { "Name must be 1 to 60 characters" }
+        val kind = request.characterClass.lowercase()
+        require(kind in setOf("artist", "explorer", "mage")) { "Choose Artist, Explorer or Mage" }
+        return connect().use { c ->
+            c.autoCommit = false
+            try {
+                // Preserve progression; when class changes, update class-specific maximum HP and starting item.
+                val existing = load(c, id) ?: return@use null
+                val newHero: Character = when (kind) {
+                    "artist" -> Artist(playerName)
+                    "explorer" -> Explorer(playerName)
+                    else -> Mage(playerName)
+                }
+                c.prepareStatement("UPDATE players SET name=?, character_class=?, max_health=?, health=LEAST(health, ?) WHERE id=?").use { st ->
+                    st.setString(1, playerName)
+                    st.setString(2, newHero.characterClass)
+                    st.setInt(3, newHero.maxHealth)
+                    st.setInt(4, newHero.maxHealth)
+                    st.setLong(5, id)
+                    st.executeUpdate()
+                }
+                if (existing.characterClass != newHero.characterClass) {
+                    c.prepareStatement("DELETE FROM inventory WHERE player_id=? AND item IN ('Magic Brush', 'Old Compass', 'Arcane Pendant')").use { st ->
+                        st.setLong(1, id)
+                        st.executeUpdate()
+                    }
+                    val starter = when (kind) {
+                        "artist" -> "Magic Brush"
+                        "explorer" -> "Old Compass"
+                        else -> "Arcane Pendant"
+                    }
+                    insertItem(c, id, starter)
+                }
+                c.commit()
+                load(id)
+            } catch (e: Exception) {
+                c.rollback()
+                throw e
+            }
+        }
+    }
+
+    fun delete(id: Long): Boolean = connect().use { c ->
+        c.prepareStatement("DELETE FROM players WHERE id=?").use { st ->
+            st.setLong(1, id)
+            st.executeUpdate() > 0
+        }
+    }
+
     private fun insertItem(c: Connection,id: Long,item: String) = c.prepareStatement("INSERT INTO inventory(player_id,item) VALUES(?,?) ON CONFLICT DO NOTHING").use { s ->s.setLong(1,id);s.setString(2,item);s.executeUpdate();Unit }
     private fun insertPainting(c: Connection,id: Long,title: String) = c.prepareStatement("INSERT INTO paintings(player_id,title) VALUES(?,?) ON CONFLICT DO NOTHING").use { s ->s.setLong(1,id);s.setString(2,title);s.executeUpdate();Unit }
     fun load(id: Long): PlayerView? = connect().use { c -> load(c,id) }
@@ -92,29 +156,51 @@ object ManorDatabase {
 
 fun main() {
     ManorDatabase.initialize()
-    val port=(System.getenv("PORT")?:"8080").toInt()
-    embeddedServer(Netty,host="0.0.0.0",port=port) {
+    CursedPaintingDB.initialize()
+    Accounts.initialize()
+    initializeResourceCrud()
+    embeddedServer(Netty,host="0.0.0.0",port=8080) {
         install(ContentNegotiation) { json(Json { prettyPrint=true }) }
+        install(io.ktor.server.auth.Authentication) { jwt("jwt") {
+            verifier(Accounts.verifier)
+            validate { credential -> if (Accounts.valid(credential.payload.subject, credential.payload.getClaim("version").asInt())) JWTPrincipal(credential.payload) else null }
+        } }
+        install(StatusPages) {
+            exception<Exception> { call, e ->
+                val status = when(e) {
+                    is ApiFailure -> e.status
+                    is NoSuchElementException -> HttpStatusCode.NotFound
+                    is IllegalArgumentException, is io.ktor.server.plugins.BadRequestException, is kotlinx.serialization.SerializationException -> HttpStatusCode.BadRequest
+                    is java.sql.SQLException -> if(e.sqlState in listOf("23505","23503")) HttpStatusCode.Conflict else HttpStatusCode.InternalServerError
+                    else -> HttpStatusCode.InternalServerError
+                }
+                call.respond(status, ErrorView(if(status==HttpStatusCode.InternalServerError) "Server error" else e.message ?: "Invalid request"))
+            }
+        }
         routing {
             get("/api/health") { call.respond(mapOf("status" to "ok")) }
-            post("/api/players") {
-                try { call.respond(HttpStatusCode.Created,ManorDatabase.create(call.receive<NewPlayer>())) }
-                catch(e:IllegalArgumentException) {call.respond(HttpStatusCode.BadRequest,ErrorView(e.message?:"Invalid input"))}
+            get("/api/paintings") { call.respond(CursedPaintingDB.paintings()) }
+            get("/api/paintings/{id}") { call.respond(CursedPaintingDB.painting(call.id()) ?: missing()) }
+            accountRoutes()
+            authenticate("jwt") {
+                get("/api/players") { call.respond(ManorDatabase.listPlayers(call.uid())) }
+                post("/api/players") { call.respond(HttpStatusCode.Created,ManorDatabase.create(call.receive<NewPlayer>(),call.uid())) }
+                get("/api/players/{id}") { call.respond(ManorDatabase.load(call.owned()) ?: missing()) }
+                put("/api/players/{id}") { call.respond(ManorDatabase.update(call.owned(),call.receive<UpdatePlayer>()) ?: missing()) }
+                delete("/api/players/{id}") { ManorDatabase.delete(call.owned()); call.respond(HttpStatusCode.NoContent) }
+                post("/api/players/{id}/actions") { call.respond(ManorDatabase.act(call.owned(),call.receive<ActionRequest>().action) ?: missing()) }
+                get("/api/players/{id}/inventory") { call.respond((ManorDatabase.load(call.owned()) ?: missing()).inventory) }
+                get("/api/players/{id}/paintings") { call.respond((ManorDatabase.load(call.owned()) ?: missing()).paintings) }
+                get("/api/players/{id}/attempts") { call.respond(CursedPaintingDB.attempts(call.owned(),null)) }
+                get("/api/attempts") { call.respond(ManorDatabase.listPlayers(call.uid()).flatMap { CursedPaintingDB.attempts(it.id,null) }) }
+                get("/api/paintings/{id}/attempts") { val id=call.id(); call.respond(ManorDatabase.listPlayers(call.uid()).flatMap { CursedPaintingDB.attempts(it.id,id) }) }
+                post("/api/attempts") { val req=call.receive<StartPuzzle>(); Accounts.own(call.uid(),req.playerId); call.respond(HttpStatusCode.Created,CursedPaintingDB.start(req)) }
+                get("/api/attempts/{id}") { call.respond(call.attempt()) }
+                patch("/api/attempts/{id}") { val a=call.attempt(); call.respond(CursedPaintingDB.guess(a.id,call.receive<RuneGuess>()) ?: missing()) }
+                delete("/api/attempts/{id}") { CursedPaintingDB.delete(call.attempt().id); call.respond(HttpStatusCode.NoContent) }
+                guildRoutes()
+                resourceCrudRoutes()
             }
-            get("/api/players/{id}") {
-                val id=call.parameters["id"]?.toLongOrNull()
-                val player=id?.let {ManorDatabase.load(it)}
-                if(player==null) call.respond(HttpStatusCode.NotFound,ErrorView("Player not found")) else call.respond(player)
-            }
-            post("/api/players/{id}/actions") {
-                val id=call.parameters["id"]?.toLongOrNull()
-                if(id==null) {call.respond(HttpStatusCode.BadRequest,ErrorView("Invalid player ID"));return@post}
-                try { val player=ManorDatabase.act(id,call.receive<ActionRequest>().action);if(player==null)call.respond(HttpStatusCode.NotFound,ErrorView("Player not found")) else call.respond(player) }
-                catch(e:IllegalArgumentException) {call.respond(HttpStatusCode.BadRequest,ErrorView(e.message?:"Invalid action"))}
-            }
-            get("/api/players/{id}/inventory") { val p=call.parameters["id"]?.toLongOrNull()?.let(ManorDatabase::load);if(p==null)call.respond(HttpStatusCode.NotFound,ErrorView("Not found")) else call.respond(p.inventory) }
-            get("/api/players/{id}/paintings") { val p=call.parameters["id"]?.toLongOrNull()?.let(ManorDatabase::load);if(p==null)call.respond(HttpStatusCode.NotFound,ErrorView("Not found")) else call.respond(p.paintings) }
-            staticResources("/", "web", index="index.html")
         }
     }.start(wait=true)
 }

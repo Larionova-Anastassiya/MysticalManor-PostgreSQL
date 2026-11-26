@@ -1,10 +1,18 @@
 services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "${APP_PORT:-8084}:80"
+    depends_on:
+      - backend
+    networks:
+      - manor-network
   backend:
     build: .
-    ports:
-      - "${APP_PORT:-8081}:8080"
     environment:
       PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD}
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: ${POSTGRES_DB:?Set POSTGRES_DB in .env}

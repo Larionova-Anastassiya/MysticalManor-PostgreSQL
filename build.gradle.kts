@@ -7,6 +7,10 @@ group = "com.mysticalmanor"
 version = "2.0"
 repositories { mavenCentral() }
 dependencies {
+    implementation("io.ktor:ktor-server-auth-jvm:3.0.3")
+    implementation("io.ktor:ktor-server-auth-jwt-jvm:3.0.3")
+    implementation("io.ktor:ktor-server-status-pages-jvm:3.0.3")
+    implementation("org.mindrot:jbcrypt:0.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("io.ktor:ktor-server-core-jvm:3.0.3")
     implementation("io.ktor:ktor-server-netty-jvm:3.0.3")
