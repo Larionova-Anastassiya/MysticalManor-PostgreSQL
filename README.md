@@ -1,226 +1,494 @@
-<div align="center">
+# 🏰 Mystical Manor — Authentication & Guilds
 
-# 🏰 MYSTICAL MANOR
-### The Living Archive
+### Web Applications | Assignment 4
 
-**A Kotlin adventure game with a persistent world, a web interface, and a multi-container architecture.**
-
-*Enter the manor. Discover its secrets. Your progress survives.*
-
-</div>
+**Developed by Anastassiya Larionova**
 
 ---
 
-## ✦ About the project
+## 🔮 About the Project
 
-I extended my original **Mystical Manor Adventure**, a Kotlin console game, into a small web application backed by PostgreSQL. The original console-game classes are preserved; the web edition adds a separate Ktor server, a browser interface, and database-backed gameplay.
+Mystical Manor is a fantasy RPG web application based on my original Kotlin console game, which I have been gradually developing throughout my Web Applications course.
 
-Players can choose **Artist**, **Explorer**, or **Mage**, explore the Grand Hall, Gallery, and Library, collect items, discover paintings, and use class-specific abilities. Player state is stored in a relational database instead of disappearing when the application restarts.
+In this assignment, I extended my previous project, **Mystical Manor: The Cursed Painting**, by introducing user authentication, personal profiles, character ownership, guilds, protected routes, and additional REST API functionality.
 
-## ✦ Game preview
+My goal was to preserve the original gameplay while transforming the application into a multi-user web application with authentication, authorization, and persistent data storage.
 
-| Create your character | Explore the manor |
-|:---:|:---:|
-| ![Character creation](screenshots/character_creation.png) | ![Gameplay](screenshots/game-start.jpg) | ![Gameplay](screenshots/game-start2.jpg) |
+![Mystical Manor Main Page](screens/mainpage.png)
 
-> Screenshots are captured from the running application. See `screenshots/` for all evidence.
+---
 
-## ✦ Architecture
+## ✨ What I Implemented
 
-```text
-Browser (HTML / CSS / JavaScript)
-            │ HTTP :8081
-            ▼
-   Kotlin / Ktor backend  ──── SQL ────► PostgreSQL
-       Docker service: backend           Docker service: db
-            │                                  │
-            └──── Docker Compose network ─────┘
-                                               │
-                                      Named volume: manor-data
+For this assignment, I implemented:
+
+- User registration and login.
+- JWT-based authentication.
+- Password hashing using BCrypt.
+- Personal user profiles.
+- Username and password updates.
+- Protected frontend and backend routes.
+- Personal character management with CRUD operations.
+- Guild creation and membership management.
+- One-to-one, one-to-many, and many-to-many database relationships.
+- Automatic database seeding with at least 10 initial records per table.
+- API validation, error handling, and loading states.
+- Separate frontend, backend, and database Docker services.
+- An extended Postman Collection for API testing.
+
+I also preserved the existing room exploration, inventory system, painting discovery, and **The Cursed Painting** mini-game.
+
+---
+
+## 🛠️ Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Kotlin | Backend programming language |
+| Ktor | REST API framework |
+| PostgreSQL | Relational database |
+| JDBC | Database access |
+| JWT | User authentication |
+| BCrypt | Password hashing |
+| HTML5 | Frontend structure |
+| CSS3 | Interface design |
+| JavaScript | Frontend logic and API communication |
+| Nginx | Frontend server and reverse proxy |
+| Docker | Application containerization |
+| Docker Compose | Multi-container orchestration |
+| Postman | REST API testing |
+
+I continued using Kotlin, Ktor, and PostgreSQL from my previous assignments to maintain consistency across the project.
+
+---
+
+## 📸 Application Features
+
+### 1. Registration and Authentication
+
+Users can create personal accounts and log in using their credentials. Registration includes input validation and password requirements.
+
+Passwords are hashed before being stored in PostgreSQL.
+
+| Registration | Registration Rules |
+|---|---|
+| ![Registration](screens/create_account.png) | ![Registration Rules](screens/create_account_rules.png) |
+
+| Create New Account | Login |
+|---|---|
+| ![New Account](screens/create_new_account.png) | ![Login](screens/login.png) |
+
+### 2. Personal Profile
+
+Each authenticated user has access to a personal profile.
+
+Users can view their account information, update their username, and change their password.
+
+![Personal Account](screens/account2.png)
+
+| Account Update | Username Update |
+|---|---|
+| ![Update Account](screens/update_account.png) | ![Update Username](screens/update_name.png) |
+
+### 3. Character Management
+
+Authenticated users can create and manage their own RPG characters.
+
+Each character belongs to a specific user, and the backend verifies character ownership before allowing protected operations.
+
+| My Characters | Create Character |
+|---|---|
+| ![My Characters](screens/my_characters.png) | ![Create Character](screens/create_new_characters.png) |
+
+| Rename Character | Updated Character |
+|---|---|
+| ![Rename Player](screens/rename_player.png) | ![Updated Player](screens/renamed_player_with%20roles.png) |
+
+### 4. Protected Gameplay
+
+The original Mystical Manor gameplay remains available to authenticated users.
+
+Players can:
+
+- Explore the magical manor.
+- Discover paintings and collect items.
+- Manage their characters and inventory.
+- Play The Cursed Painting mini-game.
+- Earn gold and experience.
+- Participate in magical guilds.
+
+Game progress is stored in PostgreSQL.
+
+---
+
+## 🔐 JWT Authentication
+
+I implemented JSON Web Token authentication to protect user-specific functionality.
+
+The authentication process works as follows:
+
+1. The user submits their username and password.
+2. The backend verifies the credentials using BCrypt.
+3. The backend generates a signed JWT access token.
+4. The frontend stores the token in sessionStorage.
+5. The token is included in subsequent protected API requests.
+6. The backend validates the token and checks user permissions.
+7. Unauthorized requests are rejected.
+
+Protected requests use the following HTTP header:
+
+```http
+Authorization: Bearer <access_token>
 ```
 
-Docker Compose starts **two services**. The backend is built from a custom `Dockerfile`; PostgreSQL uses the `postgres:17-alpine` image. The backend connects to the database using the Compose service name `db`, not `localhost`. A database health check helps ensure PostgreSQL is ready before the backend starts.
+The JWT contains user identification and expiration information. Passwords are never included in the token.
 
-## ✦ Getting started
+### Authentication and Authorization
 
-**Requirements:** Docker Desktop with Docker Compose, and an available host port (default `8081`). You do not need to install Kotlin, Gradle, or PostgreSQL locally.
+Authentication identifies the current user, while authorization determines which resources the user is allowed to access or modify.
 
-**1. Clone the repository**
+The backend checks resource ownership to prevent users from modifying other users' characters and personal data.
 
-```bash
-git clone https://github.com/YOUR-USERNAME/mystical-manor-docker-compose.git
-cd mystical-manor-docker-compose
+### Protected API Example
+
+A request to a protected endpoint without a valid JWT returns `401 Unauthorized`.
+
+![Unauthorized API Request](screens/api_me_unauthorized.png)
+
+---
+
+## 🗺️ Frontend Routes
+
+| Route | Description | Access |
+|---|---|---|
+| `/` | Main page | Public |
+| `/login` | User login | Public |
+| `/signup` | Account registration | Public |
+| `/profile` | Personal profile | Protected |
+| `/game` | Character management and gameplay | Protected |
+| `/guilds` | Guild management | Protected |
+
+The frontend checks authentication before displaying protected pages.
+
+If a user attempts to access a protected page without a valid session, they are redirected to the login page.
+
+Backend authentication is also enforced independently of frontend route protection.
+
+---
+
+## 🗄️ Database Architecture
+
+The application uses PostgreSQL to store user accounts, profiles, characters, inventory, paintings, puzzle attempts, and guild information.
+
+### Database Entities
+
+| Entity | Description |
+|---|---|
+| `users` | User accounts and password hashes |
+| `profiles` | Personal user information |
+| `players` | RPG characters |
+| `inventory` | Character items |
+| `paintings` | Discovered paintings |
+| `painting_catalog` | Available paintings |
+| `puzzle_attempts` | Mini-game attempts and results |
+| `guilds` | Magical guilds |
+| `guild_memberships` | Relationships between characters and guilds |
+
+### Database Relationships
+
+```mermaid
+erDiagram
+    USERS ||--|| PROFILES : has
+    USERS ||--o{ PLAYERS : owns
+    USERS ||--o{ GUILDS : creates
+    PLAYERS ||--o{ INVENTORY : contains
+    PLAYERS ||--o{ PAINTINGS : discovers
+    PLAYERS ||--o{ PUZZLE_ATTEMPTS : makes
+    PAINTING_CATALOG ||--o{ PUZZLE_ATTEMPTS : contains
+    PLAYERS ||--o{ GUILD_MEMBERSHIPS : joins
+    GUILDS ||--o{ GUILD_MEMBERSHIPS : includes
 ```
 
-**2. Create your local environment file**
+| Relationship | Implementation |
+|---|---|
+| One-to-One | One user has one personal profile |
+| One-to-Many | One user can own multiple characters |
+| Many-to-Many | Characters can belong to multiple guilds, and guilds can contain multiple characters |
 
-Windows CMD:
+The many-to-many relationship is implemented using the `guild_memberships` junction table.
+
+### Database Seeding
+
+The application automatically populates the database with initial demonstration records, including users, characters, profiles, paintings, guilds, and puzzle attempts.
+
+![Database Tables](screens/databases.png)
+
+![Database Records](screens/data.png)
+
+---
+
+## 🌐 REST API
+
+The application provides public and protected REST API endpoints.
+
+| Method | Endpoint | Description | Authentication |
+|---|---|---|---|
+| GET | `/api/health` | Check backend status | No |
+| POST | `/api/auth/signup` | Register a new user | No |
+| POST | `/api/auth/login` | Authenticate a user | No |
+| GET | `/api/me` | Get current user information | Yes |
+| GET | `/api/players` | Get personal characters | Yes |
+| POST | `/api/players` | Create a character | Yes |
+| GET | `/api/players/{id}` | Get character details | Yes |
+| PUT | `/api/players/{id}` | Update a character | Yes |
+| DELETE | `/api/players/{id}` | Delete a character | Yes |
+| GET | `/api/paintings` | Get painting catalog | No |
+| GET | `/api/guilds` | Get available guilds | No |
+| POST | `/api/attempts` | Start a puzzle | Yes |
+| PATCH | `/api/attempts/{id}` | Submit a puzzle move | Yes |
+| DELETE | `/api/attempts/{id}` | Delete a puzzle attempt | Yes |
+
+Registration and login are public because users must be able to obtain their first authentication token.
+
+Additional CRUD endpoints and request examples are available in [API.md](API.md).
+
+### Public API Example
+
+![Public Paintings API](screens/api_paintings.png)
+
+### Error Handling
+
+The application handles invalid requests, authentication errors, missing resources, and permission errors.
+
+| Status Code | Description |
+|---|---|
+| `200 OK` | Successful request |
+| `201 Created` | Resource successfully created |
+| `204 No Content` | Successful operation without response body |
+| `400 Bad Request` | Invalid request data |
+| `401 Unauthorized` | Missing or invalid authentication |
+| `403 Forbidden` | Insufficient permissions |
+| `404 Not Found` | Resource does not exist |
+| `409 Conflict` | Resource conflict |
+
+![Error Handling](screens/error.png)
+
+---
+
+## 🐳 Docker Architecture
+
+Unlike my previous assignments, the frontend and backend now run as separate Docker services.
+
+```mermaid
+flowchart TD
+    A["Browser — localhost:8084"]
+    B["Frontend — Nginx"]
+    C["Backend — Kotlin / Ktor"]
+    D["Database — PostgreSQL"]
+    E[("Persistent Docker Volume")]
+
+    A -->|"HTTP"| B
+    B -->|"REST API / Reverse Proxy"| C
+    C -->|"JDBC / SQL"| D
+    D --> E
+```
+
+| Service | Responsibility |
+|---|---|
+| `frontend` | Serves HTML, CSS, and JavaScript |
+| `backend` | Handles authentication, REST API, and game logic |
+| `db` | Stores persistent application data |
+
+All services communicate through the Docker network.
+
+PostgreSQL uses a named volume to preserve data after container restarts.
+
+![Docker Build](screens/build.png)
+
+---
+
+## 🚀 How to Run the Project
+
+### Prerequisites
+
+- Docker Desktop
+- Git
+- Postman — optional, for API testing
+
+### Step 1 — Clone the Repository
+
+Clone this repository and open its root directory in a terminal.
+
+### Step 2 — Configure Environment Variables
+
+On Windows:
 
 ```cmd
 copy .env.example .env
 ```
 
-macOS / Linux:
+On Linux or macOS:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and replace the placeholder password with your own local password:
+Open `.env` and configure the database password and JWT secret.
 
 ```dotenv
-APP_PORT=8081
+APP_PORT=8084
 POSTGRES_DB=mystical_manor
 POSTGRES_USER=manor_user
-POSTGRES_PASSWORD=REPLACE_WITH_YOUR_OWN_PASSWORD
+POSTGRES_PASSWORD=your_database_password
+JWT_SECRET=your_random_secret_at_least_32_characters
+DEMO_PASSWORD=ManorDemo2026!
 ```
 
-**Never commit `.env` or real credentials.** Only `.env.example` belongs in the repository.
+The `.env` file contains sensitive configuration and should not be committed to GitHub.
 
-**3. Build and start both services**
+### Step 3 — Build and Start the Application
+
+Make sure Docker Desktop is running.
 
 ```bash
 docker compose up --build -d
 ```
 
-**4. Check their status**
+### Step 4 — Check Running Services
 
 ```bash
 docker compose ps
 ```
 
-**5. Open the application**
+The frontend, backend, and database services should be running.
 
-- Game: **http://localhost:8081/**
-- API health: **http://localhost:8081/api/health**
+### Step 5 — Open the Application
 
-If `8081` is occupied, change `APP_PORT` in `.env` (for example, to `8082`) and recreate the backend with `docker compose up -d`.
-
-## ✦ Docker evidence
-
-### 1. Successful image build
-
-![Docker Compose build output](screenshots/docker-build.jpg)
-
-### 2. Running backend and database containers
-
-![docker compose ps output](screenshots/database.jpg)
-
-### 3. Both services in Docker Desktop
-
-![Docker Desktop containers view](screenshots/docker-desktop.jpg)
-
-## ✦ REST API
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Backend health check |
-| `POST` | `/api/players` | Create a character and save it in PostgreSQL |
-| `GET` | `/api/players/{id}` | Load saved player progress |
-| `POST` | `/api/players/{id}/actions` | Explore, move, or use an ability; persist changes |
-| `GET` | `/api/players/{id}/inventory` | Read saved inventory |
-| `GET` | `/api/players/{id}/paintings` | Read discovered paintings |
-
-Example requests (replace `1` with your saved player ID):
-
-```bash
-curl http://localhost:8081/api/health
-curl http://localhost:8081/api/players/1
-curl http://localhost:8081/api/players/1/paintings
-```
-
-## ✦ PostgreSQL and persistence
-
-The database contains three related tables:
-
-| Table | Stored data |
+| Resource | URL |
 |---|---|
-| `players` | Name, class, HP, gold, experience, current room, last event |
-| `inventory` | Items linked to each player |
-| `paintings` | Paintings discovered by each player |
+| Main Page | http://localhost:8084 |
+| Login | http://localhost:8084/login |
+| Registration | http://localhost:8084/signup |
+| Profile | http://localhost:8084/profile |
+| Game | http://localhost:8084/game |
+| Guilds | http://localhost:8084/guilds |
+| Health API | http://localhost:8084/api/health |
 
-The backend uses SQL **INSERT**, **SELECT**, and **UPDATE** statements. The `inventory` and `paintings` tables reference `players` using foreign keys.
+### Demo Account
 
-To inspect the database using the credentials from `.env`, run:
+The application includes demonstration accounts for local testing.
 
-```bash
-docker compose exec db psql -U manor_user -d mystical_manor
+| Field | Value |
+|---|---|
+| Username | `demo1` |
+| Password | `ManorDemo2026!` |
+
+Additional accounts are available from `demo2` to `demo10`.
+
+The default password applies if `DEMO_PASSWORD` was not changed before database initialization.
+
+---
+
+## 🧪 Postman Testing
+
+The project includes a Postman Collection with 52 requests covering authentication, protected endpoints, CRUD operations, and game functionality.
+
+Collection file:
+
+```text
+postman/ManorAuth.postman_collection.json
 ```
 
-Then:
+To test the API:
 
-```sql
-SELECT id, name, character_class, health, gold, experience, room FROM players;
-SELECT * FROM inventory;
-SELECT * FROM paintings;
-```
+1. Open Postman.
+2. Import the collection.
+3. Set the collection variable `baseUrl` to `http://localhost:8084`.
+4. Run the collection.
 
-Type `\q` to exit `psql`.
+The collection is designed to automatically obtain and reuse JWT access tokens for protected requests.
 
-### Persistence demonstration
+---
 
-1. Create a player and explore the manor.
-2. Note the player's save ID and discovered items or paintings.
-3. Remove and recreate the containers:
+## 💾 Database Persistence
+
+To stop the application:
 
 ```bash
 docker compose down
+```
+
+To restart it:
+
+```bash
 docker compose up -d
 ```
 
-4. Reload the saved player in the browser. The progress is still present because PostgreSQL stores its data in the **`manor-data` named volume**.
+User accounts, characters, inventory, and game progress remain stored in the PostgreSQL named volume.
 
-> **Important:** `docker compose down -v` removes named volumes and can permanently delete the saved database. Do not use it for the persistence demonstration.
+To completely reset the application database:
 
-## ✦ Project structure
+```bash
+docker compose down -v
+```
+
+**Warning:** This command permanently removes the database volume and its stored data.
+
+---
+
+## 📂 Project Structure
 
 ```text
 MysticalManor/
-├── src/main/kotlin/
-│   ├── Main.kt                 # Original console entry point
-│   ├── Game.kt                 # Original console gameplay
-│   ├── Character.kt            # Character classes
-│   ├── WebMain.kt              # Ktor API + PostgreSQL persistence
-│   └── ...                     # Original game models
-├── src/main/resources/web/
-│   ├── index.html              # Browser UI
-│   ├── style.css               # Manor theme
-│   └── script.js               # API calls and rendering
-├── screenshots/                # Build, database, API, UI evidence
-├── gradle/wrapper/             # Gradle wrapper files
-├── gradlew
-├── gradlew.bat
-├── build.gradle.kts
-├── settings.gradle.kts
+├── frontend/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── index.html
+│   ├── style.css
+│   ├── script.js
+│   └── auth.js
+├── src/
+│   └── main/
+│       └── kotlin/
+│           ├── Accounts.kt
+│           ├── ResourceCrud.kt
+│           ├── WebMain.kt
+│           ├── CursedPainting.kt
+│           └── ...
+├── postman/
+│   └── ManorAuth.postman_collection.json
+├── screens/
 ├── Dockerfile
 ├── compose.yaml
-├── .dockerignore
-├── .gitignore
+├── build.gradle.kts
+├── settings.gradle.kts
 ├── .env.example
+├── .gitignore
+├── API.md
+├── CHANGELOG.md
 └── README.md
 ```
 
-## ✦ Docker configuration
+---
 
-- **Custom backend Dockerfile:** packages the Kotlin/Ktor application.
-- **Compose services:** `backend` and `db`.
-- **Port mapping:** host `${APP_PORT:-8081}` → backend `8080`.
-- **Internal networking:** backend connects to PostgreSQL using hostname `db` and port `5432`.
-- **Environment variables:** database name, user, password, and application port.
-- **Secrets:** real credentials are kept in a local, Git-ignored `.env` file.
-- **Named volume:** `manor-data` persists database files.
-- **Health check and dependency:** backend waits for the database health check.
-- **Ignore files:** `.gitignore` and `.dockerignore` exclude local and unnecessary files.
+## 📚 Assignment Requirements
 
-## ✦ Useful commands
-
-| Command | Description |
+| Requirement | Implementation |
 |---|---|
-| `docker compose up --build -d` | Build and start the application |
-| `docker compose ps` | Show both services and their status |
-| `docker compose logs -f backend` | Follow backend logs |
-| `docker compose logs -f db` | Follow PostgreSQL logs |
-| `docker compose down` | Stop/remove containers while keeping saved data |
-| `docker compose up -d` | Recreate services using existing images |
-| `docker compose config -q` | Validate Compose configuration |
-
+| At least 3 related entities | 9 database entities |
+| One-to-one relationship | Users and Profiles |
+| One-to-many relationship | Users and Players |
+| Many-to-many relationship | Players and Guilds |
+| Database prepopulation | Automatic database seeding |
+| CRUD operations | Character and resource management |
+| Public GET endpoints | Health, painting catalog, guild catalog |
+| Protected modification endpoints | JWT authentication |
+| Signup and Login | Account authentication |
+| At least 2 protected frontend routes | Profile, Game, Guilds |
+| Current user information | Personal Profile |
+| Username update | Account settings |
+| Password change | Account settings |
+| Error and loading states | Frontend and backend handling |
+| Separate Docker services | Frontend, Backend, Database |
+| API documentation | API.md |
+| Postman Collection | 52 prepared requests |
