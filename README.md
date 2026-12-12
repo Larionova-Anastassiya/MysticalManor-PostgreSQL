@@ -1,226 +1,207 @@
 <div align="center">
 
-# 🏰 MYSTICAL MANOR
-### The Living Archive
+# ✦ MYSTICAL MANOR ✦
+### B E Y O N D &nbsp; T H E &nbsp; F R A M E
 
-**A Kotlin adventure game with a persistent world, a web interface, and a multi-container architecture.**
+*Every painting is a doorway. Every doorway hides a secret.*
 
-*Enter the manor. Discover its secrets. Your progress survives.*
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7962A8?style=for-the-badge&logo=kotlin&logoColor=white)
+![Ktor](https://img.shields.io/badge/Ktor-Backend-292438?style=for-the-badge)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-41698A?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-327BA8?style=for-the-badge&logo=docker&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-Authentication-B99A60?style=for-the-badge)
+
+**Web Development · Endterm Project · KBTU · 2026**
+
+[About](#-about-the-project) · [Gameplay](#-the-adventure) · [Quick Start](#-quick-start) · [API](#-api--testing) · [Database](#-architecture--database)
+
+<img src="screenshots/mainpage.png" alt="Mystical Manor home page" width="100%">
+
+✧ ───────────────────── ✧
 
 </div>
 
----
-
 ## ✦ About the project
 
-I extended my original **Mystical Manor Adventure**, a Kotlin console game, into a small web application backed by PostgreSQL. The original console-game classes are preserved; the web edition adds a separate Ktor server, a browser interface, and database-backed gameplay.
+Mystical Manor is a fantasy adventure web application I developed for my Web Development course. I wanted to turn a regular database-driven application into a small playable world, where exploring rooms, discovering paintings and solving puzzles are all part of the same journey.
 
-Players can choose **Artist**, **Explorer**, or **Mage**, explore the Grand Hall, Gallery, and Library, collect items, discover paintings, and use class-specific abilities. Player state is stored in a relational database instead of disappearing when the application restarts.
+This final version brings together my previous assignments: containerization, database integration, REST API, authentication and frontend development.
 
-## ✦ Game preview
+## ✦ The adventure
 
-| Create your character | Explore the manor |
-|:---:|:---:|
-| ![Character creation](screenshots/character_creation.png) | ![Gameplay](screenshots/game-start.jpg) | ![Gameplay](screenshots/game-start2.jpg) |
+Create a character, explore the manor, discover enchanted paintings and step beyond their frames. Each painting leads to a themed world with a rune seal waiting to be broken.
 
-> Screenshots are captured from the running application. See `screenshots/` for all evidence.
-
-## ✦ Architecture
-
-```text
-Browser (HTML / CSS / JavaScript)
-            │ HTTP :8081
-            ▼
-   Kotlin / Ktor backend  ──── SQL ────► PostgreSQL
-       Docker service: backend           Docker service: db
-            │                                  │
-            └──── Docker Compose network ─────┘
-                                               │
-                                      Named volume: manor-data
+```mermaid
+flowchart LR
+    A[Grand Hall] --> B[Living Gallery]
+    A <--> C[Library]
+    B --> D[Painted World]
+    D --> E[Rune Seal]
+    E --> F[Rewards & Progress]
+    F --> B
+    classDef manor fill:#292438,stroke:#B99A60,color:#F3E8D2;
+    class A,B,C,D,E,F manor;
 ```
 
-Docker Compose starts **two services**. The backend is built from a custom `Dockerfile`; PostgreSQL uses the `postgres:17-alpine` image. The backend connects to the database using the Compose service name `db`, not `localhost`. A database health check helps ensure PostgreSQL is ready before the backend starts.
+| Feature | What you can do |
+| :--- | :--- |
+| 🏰 **Explore** | Visit the Grand Hall, Library and Living Gallery. |
+| 🎭 **Create a hero** | Choose Artist, Explorer or Mage; manage your characters. |
+| 🖼️ **Enter paintings** | Discover eight themed worlds and their stories. |
+| 🔮 **Break rune seals** | Solve combinations, review clues and earn gold and XP. |
+| 📖 **Keep a journal** | Track discoveries, inventory and restoration progress. |
+| ⚔️ **Join guilds** | Create, edit, join and leave guilds. |
 
-## ✦ Getting started
+<img src="screenshots/maingame.png" alt="Manor gameplay" width="100%">
 
-**Requirements:** Docker Desktop with Docker Compose, and an available host port (default `8081`). You do not need to install Kotlin, Gradle, or PostgreSQL locally.
+<table>
+<tr><td width="50%"><img src="screenshots/puzzle.png" alt="Inside a painting"><br><b>Beyond the frame</b></td><td width="50%"><img src="screenshots/newrunes.png" alt="Rune interface"><br><b>The ancient rune seal</b></td></tr>
+<tr><td><img src="screenshots/solvepuzzle.png" alt="Puzzle solved"><br><b>Breaking the curse</b></td><td><img src="screenshots/closepuzzle.png" alt="Leaving the puzzle"><br><b>Returning to the manor</b></td></tr>
+<tr><td><img src="screenshots/journal.png" alt="Expedition journal"><br><b>Expedition journal</b></td><td><img src="screenshots/newguilds.png" alt="Guilds"><br><b>Guild hall</b></td></tr>
+</table>
 
-**1. Clone the repository**
+## ✦ The public exhibition
 
-```bash
-git clone https://github.com/YOUR-USERNAME/mystical-manor-docker-compose.git
-cd mystical-manor-docker-compose
-```
+Visitors can browse the painting collection without an account. Search, difficulty filters, sorting and pagination are handled by the backend. Query parameters are preserved in the URL, including after a page reload.
 
-**2. Create your local environment file**
+<table><tr><td width="50%"><img src="screenshots/gallery.png" alt="Public gallery"><br><b>Painting collection</b></td><td width="50%"><img src="screenshots/filter.png" alt="Gallery filters"><br><b>Search, filter & sort</b></td></tr></table>
 
-Windows CMD:
+## ✦ Accounts & security
+
+Players register their own accounts, sign in and manage their profiles. Passwords are hashed with BCrypt, protected requests use JWT, and the backend checks resource ownership. Signing out or changing a password invalidates existing tokens. No demo accounts are pre-created.
+
+<table><tr><td width="50%"><img src="screenshots/register.png" alt="Registration"><br><b>Registration</b></td><td width="50%"><img src="screenshots/sign.png" alt="Sign in"><br><b>Sign in</b></td></tr></table>
+
+<img src="screenshots/profile.png" alt="User profile" width="100%">
+
+## ✦ Quick start
+
+**Requirements:** Docker Desktop with Linux containers, Git (optional), and a web browser. No local Kotlin or PostgreSQL installation is needed.
+
+Open Windows CMD in the project root (where `compose.yaml` is located).
+
+**1. Configure the environment**
 
 ```cmd
 copy .env.example .env
+notepad .env
 ```
 
-macOS / Linux:
+Set your own `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env`. The JWT secret must contain at least 32 characters. To generate one:
 
-```bash
-cp .env.example .env
+```cmd
+powershell -NoProfile -Command "[guid]::NewGuid().ToString()+[guid]::NewGuid().ToString()"
 ```
 
-Edit `.env` and replace the placeholder password with your own local password:
+**2. Build and start the application**
 
-```dotenv
-APP_PORT=8081
-POSTGRES_DB=mystical_manor
-POSTGRES_USER=manor_user
-POSTGRES_PASSWORD=REPLACE_WITH_YOUR_OWN_PASSWORD
+```cmd
+docker compose -p manor-endterm up --build -d
 ```
 
-**Never commit `.env` or real credentials.** Only `.env.example` belongs in the repository.
+**3. Check the services**
 
-**3. Build and start both services**
-
-```bash
-docker compose up --build -d
+```cmd
+docker compose -p manor-endterm ps
+curl -i http://localhost:8084/api/health
 ```
 
-**4. Check their status**
+The health endpoint should return `200 OK`.
 
-```bash
-docker compose ps
+**4. Enter the manor**
+
+<div align="center">
+
+[![Enter the Manor](https://img.shields.io/badge/✦_ENTER_THE_MANOR-localhost%3A8084-B99A60?style=for-the-badge)](http://localhost:8084)
+
+</div>
+
+Register an account, create a character and begin exploring.
+
+To stop the application while keeping saved data:
+
+```cmd
+docker compose -p manor-endterm down
 ```
 
-**5. Open the application**
+<details>
+<summary>Troubleshooting</summary>
 
-- Game: **http://localhost:8081/**
-- API health: **http://localhost:8081/api/health**
+- Make sure Docker Desktop is running.
+- If port 8084 is occupied, change `APP_PORT` in `.env` and the Postman `baseUrl` accordingly.
+- Check backend logs: `docker compose -p manor-endterm logs backend`.
+- Do not commit `.env` or reuse an old demo database for submission.
+- Avoid `down -v` unless you intend to delete saved data.
 
-If `8081` is occupied, change `APP_PORT` in `.env` (for example, to `8082`) and recreate the backend with `docker compose up -d`.
+</details>
 
-## ✦ Docker evidence
+## ✦ Architecture & database
 
-### 1. Successful image build
+The application runs in three Docker Compose services. The frontend uses HTML, CSS animations and JavaScript ES modules, with API requests separated from UI logic.
 
-![Docker Compose build output](screenshots/docker-build.jpg)
+```mermaid
+flowchart TD
+    A[Browser] --> B[Nginx / Frontend]
+    B -->|REST / JSON / JWT| C[Kotlin / Ktor Backend]
+    C -->|JDBC / SQL| D[(PostgreSQL)]
+    D --- E[(Persistent Volume)]
+    classDef manor fill:#292438,stroke:#B99A60,color:#F3E8D2;
+    class A,B,C,D,E manor;
+```
 
-### 2. Running backend and database containers
+The relational database contains nine tables, including users, profiles, players, inventory, discovered paintings, painting catalog, puzzle attempts, guilds and guild memberships.
 
-![docker compose ps output](screenshots/database.jpg)
+| Relationship | Example |
+| :--- | :--- |
+| One-to-one (optional) | User → Profile |
+| One-to-many | User → Characters |
+| One-to-many | Character → Puzzle attempts |
+| Many-to-many | Characters ↔ Guilds |
 
-### 3. Both services in Docker Desktop
+<table><tr><td width="50%"><img src="screenshots/databases.png" alt="Database tables"><br><b>Database structure</b></td><td width="50%"><img src="screenshots/databases_data.png" alt="Database records"><br><b>Stored records</b></td></tr></table>
 
-![Docker Desktop containers view](screenshots/docker-desktop.jpg)
+## ✦ API & testing
 
-## ✦ REST API
+The REST API includes public and protected endpoints, CRUD operations, validation and server-side game logic.
 
 | Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Backend health check |
-| `POST` | `/api/players` | Create a character and save it in PostgreSQL |
-| `GET` | `/api/players/{id}` | Load saved player progress |
-| `POST` | `/api/players/{id}/actions` | Explore, move, or use an ability; persist changes |
-| `GET` | `/api/players/{id}/inventory` | Read saved inventory |
-| `GET` | `/api/players/{id}/paintings` | Read discovered paintings |
+| :--- | :--- | :--- |
+| GET | `/api/gallery` | Search, filter, sort and paginate paintings |
+| POST | `/api/auth/signup` | Register |
+| POST | `/api/auth/login` | Obtain JWT |
+| GET / POST | `/api/players` | List or create characters |
+| PUT / DELETE | `/api/players/{id}` | Update or delete a character |
+| POST | `/api/attempts` | Enter a discovered painting |
+| PATCH | `/api/attempts/{id}` | Submit runes |
+| GET / POST | `/api/guilds` | Browse or create guilds |
 
-Example requests (replace `1` with your saved player ID):
-
-```bash
-curl http://localhost:8081/api/health
-curl http://localhost:8081/api/players/1
-curl http://localhost:8081/api/players/1/paintings
-```
-
-## ✦ PostgreSQL and persistence
-
-The database contains three related tables:
-
-| Table | Stored data |
-|---|---|
-| `players` | Name, class, HP, gold, experience, current room, last event |
-| `inventory` | Items linked to each player |
-| `paintings` | Paintings discovered by each player |
-
-The backend uses SQL **INSERT**, **SELECT**, and **UPDATE** statements. The `inventory` and `paintings` tables reference `players` using foreign keys.
-
-To inspect the database using the credentials from `.env`, run:
-
-```bash
-docker compose exec db psql -U manor_user -d mystical_manor
-```
-
-Then:
-
-```sql
-SELECT id, name, character_class, health, gold, experience, room FROM players;
-SELECT * FROM inventory;
-SELECT * FROM paintings;
-```
-
-Type `\q` to exit `psql`.
-
-### Persistence demonstration
-
-1. Create a player and explore the manor.
-2. Note the player's save ID and discovered items or paintings.
-3. Remove and recreate the containers:
-
-```bash
-docker compose down
-docker compose up -d
-```
-
-4. Reload the saved player in the browser. The progress is still present because PostgreSQL stores its data in the **`manor-data` named volume**.
-
-> **Important:** `docker compose down -v` removes named volumes and can permanently delete the saved database. Do not use it for the persistence demonstration.
+Import the [Postman collection](postman/ManorEndterm.postman_collection.json) and run it in order. It creates temporary test credentials at runtime. See [API documentation](API.md) for the complete endpoint list.
 
 ## ✦ Project structure
 
 ```text
 MysticalManor/
-├── src/main/kotlin/
-│   ├── Main.kt                 # Original console entry point
-│   ├── Game.kt                 # Original console gameplay
-│   ├── Character.kt            # Character classes
-│   ├── WebMain.kt              # Ktor API + PostgreSQL persistence
-│   └── ...                     # Original game models
-├── src/main/resources/web/
-│   ├── index.html              # Browser UI
-│   ├── style.css               # Manor theme
-│   └── script.js               # API calls and rendering
-├── screenshots/                # Build, database, API, UI evidence
-├── gradle/wrapper/             # Gradle wrapper files
-├── gradlew
-├── gradlew.bat
-├── build.gradle.kts
-├── settings.gradle.kts
-├── Dockerfile
-├── compose.yaml
-├── .dockerignore
-├── .gitignore
-├── .env.example
+├── frontend/          # UI, styles, API services and Nginx
+├── src/main/kotlin/   # REST API, authentication and game logic
+├── postman/           # API test collection
+├── screenshots/       # Project screenshots
+├── compose.yaml       # Three application services
+├── Dockerfile         # Backend build
+├── .env.example       # Environment template
+├── API.md             # API reference
 └── README.md
 ```
 
-## ✦ Docker configuration
+<div align="center">
 
-- **Custom backend Dockerfile:** packages the Kotlin/Ktor application.
-- **Compose services:** `backend` and `db`.
-- **Port mapping:** host `${APP_PORT:-8081}` → backend `8080`.
-- **Internal networking:** backend connects to PostgreSQL using hostname `db` and port `5432`.
-- **Environment variables:** database name, user, password, and application port.
-- **Secrets:** real credentials are kept in a local, Git-ignored `.env` file.
-- **Named volume:** `manor-data` persists database files.
-- **Health check and dependency:** backend waits for the database health check.
-- **Ignore files:** `.gitignore` and `.dockerignore` exclude local and unnecessary files.
+✧ ───────────────────── ✧
 
-## ✦ Useful commands
+### Created by Anastassiya Larionova
 
-| Command | Description |
-|---|---|
-| `docker compose up --build -d` | Build and start the application |
-| `docker compose ps` | Show both services and their status |
-| `docker compose logs -f backend` | Follow backend logs |
-| `docker compose logs -f db` | Follow PostgreSQL logs |
-| `docker compose down` | Stop/remove containers while keeping saved data |
-| `docker compose up -d` | Recreate services using existing images |
-| `docker compose config -q` | Validate Compose configuration |
+KBTU · Software Engineering · Web Development
 
+*Some secrets are meant to be discovered.*
+
+✦
+
+</div>
